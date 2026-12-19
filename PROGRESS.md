@@ -1,6 +1,6 @@
 # Development Progress & Roadmap
 
-## 🗺️ 8-Week Development Roadmap (Aug 11 - Oct 11, 2026)
+## 🗺️ Original 8-Week Plan (SUPERSEDED, see ROADMAP.md and DECISIONS.md ADR-002)
 - [x] **Week 1:** Product Scope & Architecture Definition
 - [ ] **Week 2:** Frontend Foundation & Tiptap Editor Core
 - [ ] **Week 3:** Yjs CRDT & Real-Time Collaboration Implementation
@@ -85,3 +85,37 @@
 - Developed a custom Tiptap paragraph extension (`CustomParagraph`) to natively manage inline `lineHeight`, `spaceBefore`, and `spaceAfter` attributes.
 - Built a dedicated Spacing dropdown menu in the toolbar for dynamic line-height adjustments and precise paragraph margin controls.
 - Verified real-time state synchronization of custom spacing and document modifications across active collaborator sessions.
+
+---
+
+## Post-MVP Log
+
+#### Undated catch-up (from git history, previously unlogged)
+- Underline extension and toolbar button.
+- File import: `.txt`, `.md` (newline-aware paragraphs), `.docx` (`mammoth`).
+- Replaced broken `html-docx-js` with `docx` for native `.docx` export.
+- Inline comments: `CommentMark` extension, sidebar, quoted-snippet context, line comments.
+- `pdfjs-dist` installed in anticipation of PDF import (not yet used).
+
+#### Session 2026-12-19: Milestone 0 (Hygiene)
+**Objective:** Restore a green build and clean diffs; create the new roadmap.
+**Status:** Completed
+- Fixed TS6133 (unused `Heading4-6` imports); `tsc -b`, `oxlint`, `vite build` all pass after clean `npm ci`.
+- Added `.gitattributes` (LF) and renormalized: working-tree diff dropped from ~3,900 lines to the single real change.
+- Audit finding: comment threads are local React state (not synced or persisted). Scheduled first in Phase 2.
+- Audit finding: bundle is 1.6 MB single chunk. Scheduled in Phase 1.
+- Added `ROADMAP.md`, `DECISIONS.md`.
+**Next:** Phase 1, modularization + tests.
+- Recorded the main product agenda (`AGENDA.md`); re-sequenced `ROADMAP.md` to an 8-week academic-first MVP (ADR-004).
+
+#### Session 2026-12-19: Week 1 (Foundation)
+**Objective:** modularize with no behavior change, add tests and CI, per-document collab, code-split, pagination spike.
+**Status:** In progress (spike awaiting browser run)
+- Extracted `extensions/CustomParagraph.ts`, `collab/session.ts`, `lib/refCountedRegistry.ts`, `io/{text,docx,importFile,download}.ts`; `DocumentEditor.tsx` shrank by ~120 lines. Room name unchanged.
+- Vitest 5 + jsdom: 22 tests passing. Includes first real verification that paragraph spacing and comment marks sync between two Yjs peers. Mutation-checked: deliberate bugs in `CustomParagraph` and the registry make the tests fail.
+- `mammoth` and `docx` lazy-loaded: main chunk 1,630 kB to 785 kB.
+- CI workflow added (typecheck, lint, test, build); not yet executed on GitHub.
+- **Correction to blueprint:** `.docx` and `.md` export currently use `editor.getText()` only (plain text; headings, bold, tables, spacing are not exported). Rich export is scheduled for Week 7.
+- Pagination spike: researched options (ADR-008); standalone harness at `/spike-pagination.html`; not browser-verified.
+- Typecheck, lint (0 warnings), and production build verified green after changes.
+
