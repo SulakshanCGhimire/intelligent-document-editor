@@ -70,8 +70,3 @@ Green build, LF line endings, docs. (Done 2026-12-19.)
 
 ## Post-MVP
 Mail merge, equations/LaTeX, shapes and drawings, content controls, templates marketplace, accessibility audit (screen reader, contrast), mobile/touch pass, right-to-left and complex scripts, PWA/offline polish, organization workspaces, reference-manager integrations (Zotero), revision compare and suggesting mode if slipped.
-
-## Open decisions (need your input)
-1. **Backend and hosting.** Your agenda says *cloud-based*, which needs accounts, sharing and permissions. That is a real backend, and it conflicts with our earlier "no paid central hosting" principle. Proposal: stay **local-first on the client** (IndexedDB keeps working offline) with a thin server for auth, permissions and sync. Sync candidates: a Node Yjs server (Hocuspocus) beside the existing FastAPI for documents, export and AI, or a Python Yjs server inside FastAPI. I lean toward the first for maturity; I'd confirm before building.
-2. **AI provider and cost model.** Which provider, who pays (us, user keys, free tier limits), and whether document text may leave the user's machine.
-3. **Citations in the MVP?** For thesis writers they matter a lot, but the agenda doesn't list them. Currently *stretch*.
