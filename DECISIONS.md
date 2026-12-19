@@ -10,7 +10,11 @@
 **Decision:** The product thesis is Google Docs-grade collaboration plus Word-grade features. `ROADMAP.md` governs; the old 8-week plan is superseded. `PROGRESS.md` remains the dated engineering log.
 
 ## ADR-003: Known risks accepted until Phase 1/2 (2026-12-19)
+<<<<<<< HEAD
 - ~~Singleton `Y.Doc`/provider~~ resolved in Week 1 (per-document ref-counted sessions); the app still opens one default room until the document list exists (Week 3).
+=======
+- Singleton `Y.Doc`/provider and a single hardcoded room name (blocks multi-document).
+>>>>>>> 0e51f4fe2102cda465ff9492447258bc7b10c47c
 - Default sync server is the public `wss://demos.yjs.dev/ws`: unauthenticated, not for private content. Overridable via `VITE_YJS_WS_URL`.
 - Comment thread data is React state, not Yjs: not synced, not persisted.
 
@@ -19,6 +23,7 @@
 **Decision:** `ROADMAP.md` is re-sequenced into an 8-week MVP with a stated cut line. This supersedes the earlier phase ordering (which placed AI and layout after collaboration and rich content).
 **Open:** backend/hosting model (ROADMAP Open Decision 1), AI provider/cost (2), citations scope (3). Pagination approach to be decided after the Week 1 spike.
 
+<<<<<<< HEAD
 ## ADR-005: Google account sign-in; collaboration by Google identity (2026-12-19)
 **Decision:** Users sign in with Google. Sharing is by Google account email; permissions are enforced server-side.
 **Implications:** This is *authentication only*; it does not integrate with Google Docs/Drive. The client alone cannot enforce access, so a backend must verify Google ID tokens and gate the sync server. "Cross-collaborate" is read as "anyone with a Google account can be invited". Local-first editing (IndexedDB) stays. To confirm in Week 2: Google Cloud OAuth client setup and consent-screen requirements for sign-in-only scopes.
@@ -43,3 +48,5 @@ Replaced module-level singletons with `useCollabSession(roomName)` over a ref-co
 **Suspected trigger (to be confirmed with `?table=0`):** a 45-row table taller than one page, which cannot split because the table extensions the README requires are not exported by 3.1.0.
 **Status:** library judged not production-viable as-is. Remaining options: Tiptap Pages (trial first) or own engine.
 
+=======
+>>>>>>> 0e51f4fe2102cda465ff9492447258bc7b10c47c

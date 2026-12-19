@@ -107,6 +107,7 @@
 - Added `ROADMAP.md`, `DECISIONS.md`.
 **Next:** Phase 1, modularization + tests.
 - Recorded the main product agenda (`AGENDA.md`); re-sequenced `ROADMAP.md` to an 8-week academic-first MVP (ADR-004).
+<<<<<<< HEAD
 
 #### Session 2026-12-19: Week 1 (Foundation)
 **Objective:** modularize with no behavior change, add tests and CI, per-document collab, code-split, pagination spike.
@@ -119,3 +120,5 @@
 - Pagination spike: researched options (ADR-008); standalone harness at `/spike-pagination.html`; not browser-verified.
 - Typecheck, lint (0 warnings), and production build verified green after changes.
 
+=======
+>>>>>>> 0e51f4fe2102cda465ff9492447258bc7b10c47c
