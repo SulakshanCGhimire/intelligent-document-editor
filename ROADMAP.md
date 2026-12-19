@@ -1,0 +1,77 @@
+# Roadmap
+
+Governed by [`AGENDA.md`](AGENDA.md). **Audience:** academic and technical writers first. **MVP target:** 8 weeks, 21 Dec 2026 to 14 Feb 2027 (assumed start; adjust if different).
+
+Legend: `[x]` done, `[~]` in progress, `[ ]` planned. A week is done only when its **exit check** is verified.
+
+## Cut line
+MVP = everything in Weeks 1-8 marked **core**. Items marked *stretch* slip to post-MVP first if we fall behind. Slip order: stretch items, then AI breadth (keep one working AI action), then PDF *import* fidelity. Never slip: collaboration correctness, structure/numbering, DOCX export.
+
+## Phase 0: Hygiene `[x]`
+Green build, LF line endings, docs. (Done 2026-12-19.)
+
+## MVP (8 weeks)
+
+### Week 1 (21-27 Dec): Foundation + pagination spike
+- [ ] **core** Extract `CustomParagraph`, collab, import/export into modules; Vitest + CI; per-document `Y.Doc` factory
+- [ ] **core** **Pagination spike:** prove a feasible approach (CSS paged layout vs. measured page-break plugin) on a 20-page sample. This is our largest technical risk; decide early
+- [ ] Code-split heavy libraries
+**Exit:** behavior unchanged, CI green, pagination approach chosen and recorded in `DECISIONS.md`.
+
+### Week 2 (28 Dec-3 Jan): Collaboration core + backend
+- [ ] **core** Comments, replies and resolve state moved into Yjs (currently local state; not synced or persisted)
+- [ ] **core** User identity (name/color), presence
+- [ ] **core** Backend: authenticated sync server replacing the public demo server (see Open Decision 1)
+**Exit:** two browsers converge; comments survive reload and sync; no unauthenticated access.
+
+### Week 3 (4-10 Jan): Documents, sharing, history
+- [ ] **core** Document list, create/open/rename/delete, server persistence
+- [ ] **core** Sharing with view/comment/edit permissions
+- [ ] **core** Version history: automatic + named snapshots, restore
+- [ ] *stretch* Revision compare, suggesting mode (track changes)
+**Exit:** user B opens a shared document with the right permission; a prior version can be restored.
+
+### Week 4 (11-17 Jan): Semantic structure
+- [ ] **core** Styles system (Title, Heading 1-6, Body, custom); apply and modify
+- [ ] **core** Multilevel heading numbering (1, 1.1, 1.1.1) computed, not typed
+- [ ] **core** Navigation/outline pane
+**Exit:** reordering or inserting a heading renumbers everything automatically.
+
+### Week 5 (18-24 Jan): References and TOC
+- [ ] **core** Captions for figures and tables with automatic numbering
+- [ ] **core** Cross-references that update when numbering changes
+- [ ] **core** Automatic table of contents (plus list of figures/tables)
+- [ ] **core** Footnotes
+- [ ] *stretch* Citations and bibliography (BibTeX import)
+**Exit:** insert a section above a figure; the caption, cross-reference and TOC all update.
+
+### Week 6 (25-31 Jan): Page layout
+- [ ] **core** Page size, margins, orientation; paginated view
+- [ ] **core** Headers, footers, page numbers; different first page
+- [ ] **core** Page and section breaks
+- [ ] *stretch* Columns; thesis template (front matter in roman numerals, double spacing)
+- [ ] **core** Images (inline) with captions; tables (merge cells, widths, repeat header row)
+**Exit:** a 30-page document shows the same page breaks on screen and in exported PDF.
+
+### Week 7 (1-7 Feb): Interoperability
+- [ ] **core** DOCX export carrying styles, numbering, tables, images, headers/footers, comments
+- [ ] **core** DOCX import preserving the same
+- [ ] **core** PDF export matching on-screen pagination
+- [ ] **core** PDF import (text and headings via `pdfjs-dist`)
+- [ ] Round-trip test corpus of Word- and Docs-authored files
+**Exit:** corpus opens and re-exports in Word without visible structural loss.
+
+### Week 8 (8-14 Feb): AI assistance + stabilization
+- [ ] **core** Provider-agnostic AI interface; AI results appear as reviewable suggestions, never silent edits
+- [ ] **core** Actions: rewrite, summarize, document analysis (structure/consistency/formatting recommendations)
+- [ ] *stretch* Contextual help, translation
+- [ ] **core** Beta testing with real students, bug-fix, performance on 100-page documents
+**Exit:** five target users complete a short-report task unaided; no data-loss bugs open.
+
+## Post-MVP
+Mail merge, equations/LaTeX, shapes and drawings, content controls, templates marketplace, accessibility audit (screen reader, contrast), mobile/touch pass, right-to-left and complex scripts, PWA/offline polish, organization workspaces, reference-manager integrations (Zotero), revision compare and suggesting mode if slipped.
+
+## Open decisions (need your input)
+1. **Backend and hosting.** Your agenda says *cloud-based*, which needs accounts, sharing and permissions. That is a real backend, and it conflicts with our earlier "no paid central hosting" principle. Proposal: stay **local-first on the client** (IndexedDB keeps working offline) with a thin server for auth, permissions and sync. Sync candidates: a Node Yjs server (Hocuspocus) beside the existing FastAPI for documents, export and AI, or a Python Yjs server inside FastAPI. I lean toward the first for maturity; I'd confirm before building.
+2. **AI provider and cost model.** Which provider, who pays (us, user keys, free tier limits), and whether document text may leave the user's machine.
+3. **Citations in the MVP?** For thesis writers they matter a lot, but the agenda doesn't list them. Currently *stretch*.

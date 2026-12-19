@@ -17,7 +17,7 @@ import { Document, Packer, Paragraph as DocxParagraph, TextRun } from 'docx'
 import { CommentMark } from '../extensions/CommentMark'
 
 import {
-  Bold, Italic, Underline as UnderlineIcon, Type, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6,
+  Bold, Italic, Underline as UnderlineIcon, Type, Heading1, Heading2, Heading3,
   Moon, Sun, List, ListOrdered, Table as TableIcon, Trash2,
   FileText, Download, Printer, MoveVertical, Plus, Minus, MessageSquare, Send, CheckCircle2, Quote
 } from 'lucide-react'
