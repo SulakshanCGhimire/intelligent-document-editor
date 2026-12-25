@@ -107,10 +107,18 @@
 - Added `ROADMAP.md`, `DECISIONS.md`.
 **Next:** Phase 1, modularization + tests.
 - Recorded the main product agenda (`AGENDA.md`); re-sequenced `ROADMAP.md` to an 8-week academic-first MVP (ADR-004).
+<<<<<<< HEAD
 
 #### Session 2026-12-19: Week 1 (Foundation)
 **Objective:** modularize with no behavior change, add tests and CI, per-document collab, code-split, pagination spike.
 **Status:** Completed (CI not yet executed on GitHub)
+=======
+<<<<<<< HEAD
+
+#### Session 2026-12-19: Week 1 (Foundation)
+**Objective:** modularize with no behavior change, add tests and CI, per-document collab, code-split, pagination spike.
+**Status:** In progress (spike awaiting browser run)
+>>>>>>> ad150e669a76cb70748632887bfff3be44a19a72
 - Extracted `extensions/CustomParagraph.ts`, `collab/session.ts`, `lib/refCountedRegistry.ts`, `io/{text,docx,importFile,download}.ts`; `DocumentEditor.tsx` shrank by ~120 lines. Room name unchanged.
 - Vitest 5 + jsdom: 22 tests passing. Includes first real verification that paragraph spacing and comment marks sync between two Yjs peers. Mutation-checked: deliberate bugs in `CustomParagraph` and the registry make the tests fail.
 - `mammoth` and `docx` lazy-loaded: main chunk 1,630 kB to 785 kB.
@@ -118,5 +126,11 @@
 - **Correction to blueprint:** `.docx` and `.md` export currently use `editor.getText()` only (plain text; headings, bold, tables, spacing are not exported). Rich export is scheduled for Week 7.
 - Pagination spike: researched options (ADR-008); standalone harness at `/spike-pagination.html`; not browser-verified.
 - Typecheck, lint (0 warnings), and production build verified green after changes.
+<<<<<<< HEAD
 - Spike result: plain text paginates acceptably; long table causes unbounded page growth; library has no table source. Decision: vendor and own (ADR-008). Runaway guard and bisect switches added to the harness.
 **Next:** Week 2, Google sign-in, authenticated sync, comments into Yjs.
+=======
+
+=======
+>>>>>>> 0e51f4fe2102cda465ff9492447258bc7b10c47c
+>>>>>>> ad150e669a76cb70748632887bfff3be44a19a72
