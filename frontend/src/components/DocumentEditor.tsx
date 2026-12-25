@@ -1,69 +1,26 @@
 import { useState, useEffect, useRef } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import Paragraph from '@tiptap/extension-paragraph'
 import Underline from '@tiptap/extension-underline'
 import { Table } from '@tiptap/extension-table'
 import { TableRow } from '@tiptap/extension-table-row'
 import { TableCell } from '@tiptap/extension-table-cell'
 import { TableHeader } from '@tiptap/extension-table-header'
-import * as Y from 'yjs'
-import { WebsocketProvider } from 'y-websocket'
-import { IndexeddbPersistence } from 'y-indexeddb'
 import Collaboration from '@tiptap/extension-collaboration'
 import CollaborationCaret from '@tiptap/extension-collaboration-caret'
-import mammoth from 'mammoth'
-import { Document, Packer, Paragraph as DocxParagraph, TextRun } from 'docx'
 import { CommentMark } from '../extensions/CommentMark'
+import { CustomParagraph } from '../extensions/CustomParagraph'
+import { DEFAULT_ROOM, useCollabSession } from '../collab/session'
+import { downloadBlob } from '../io/download'
+import { textToDocxBlob } from '../io/docx'
+import { fileToHtml, UnsupportedFileTypeError } from '../io/importFile'
+import { textToMarkdownBlob } from '../io/text'
 
 import {
-  Bold, Italic, Underline as UnderlineIcon, Type, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6,
+  Bold, Italic, Underline as UnderlineIcon, Type, Heading1, Heading2, Heading3,
   Moon, Sun, List, ListOrdered, Table as TableIcon, Trash2,
   FileText, Download, Printer, MoveVertical, Plus, Minus, MessageSquare, Send, CheckCircle2, Quote
 } from 'lucide-react'
-
-const WS_URL = import.meta.env.VITE_YJS_WS_URL ?? 'wss://demos.yjs.dev/ws'
-const ROOM_NAME = 'intelligent-doc-editor-room-alpha'
-
-const ydoc = new Y.Doc()
-const provider = new WebsocketProvider(WS_URL, ROOM_NAME, ydoc)
-const persistence = new IndexeddbPersistence(ROOM_NAME, ydoc)
-
-persistence.on('synced', () => {
-  console.log('Content successfully loaded from local IndexedDB cache!')
-})
-
-const CustomParagraph = Paragraph.extend({
-  addAttributes() {
-    return {
-      ...this.parent?.(),
-      lineHeight: {
-        default: null,
-        parseHTML: element => element.style.lineHeight || null,
-        renderHTML: attributes => {
-          if (!attributes.lineHeight) return {}
-          return { style: `line-height: ${attributes.lineHeight};` }
-        },
-      },
-      spaceBefore: {
-        default: null,
-        parseHTML: element => element.style.marginTop || null,
-        renderHTML: attributes => {
-          if (!attributes.spaceBefore) return {}
-          return { style: `margin-top: ${attributes.spaceBefore};` }
-        },
-      },
-      spaceAfter: {
-        default: null,
-        parseHTML: element => element.style.marginBottom || null,
-        renderHTML: attributes => {
-          if (!attributes.spaceAfter) return {}
-          return { style: `margin-bottom: ${attributes.spaceAfter};` }
-        },
-      },
-    }
-  },
-})
 
 interface CommentThread {
   id: string
@@ -75,14 +32,18 @@ interface CommentThread {
 }
 
 interface DocumentEditorProps {
+  roomName?: string
   userName?: string
   userColor?: string
 }
 
 export const DocumentEditor = ({
+  roomName = DEFAULT_ROOM,
   userName = 'Sulakshan',
   userColor = '#10b981',
 }: DocumentEditorProps) => {
+  const session = useCollabSession(roomName)
+  const { provider } = session
   const [theme, setTheme] = useState<'dark' | 'light'>('dark')
   const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected'>('connecting')
   const [collaborators, setCollaborators] = useState<Array<{ name: string; color: string; clientId: number }>>([])
@@ -114,43 +75,13 @@ export const DocumentEditor = ({
 
   const handleExportMarkdown = () => {
     if (!editor) return
-    const textContent = editor.getText()
-    const blob = new Blob([textContent], { type: 'text/markdown;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'document.md'
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(textToMarkdownBlob(editor.getText()), 'document.md')
     setFileMenuOpen(false)
   }
 
   const handleExportDocx = async () => {
     if (!editor) return
-    const textContent = editor.getText()
-    const lines = textContent.split('\n')
-    const docxParagraphs = lines.map(line => 
-      new DocxParagraph({
-        children: [
-          new TextRun({
-            text: line || '',
-            size: 24,
-          }),
-        ],
-      })
-    )
-
-    const doc = new Document({
-      sections: [{ properties: {}, children: docxParagraphs }],
-    })
-
-    const blob = await Packer.toBlob(doc)
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'document.docx'
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(await textToDocxBlob(editor.getText()), 'document.docx')
     setFileMenuOpen(false)
   }
 
@@ -168,29 +99,15 @@ export const DocumentEditor = ({
     const file = event.target.files?.[0]
     if (!file || !editor) return
 
-    const fileName = file.name.toLowerCase()
-
     try {
-      if (fileName.endsWith('.txt') || fileName.endsWith('.md')) {
-        const text = await file.text()
-        const formattedHtml = text
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .split('\n')
-          .map(line => `<p>${line || '<br/>'}</p>`)
-          .join('')
-        editor.commands.setContent(formattedHtml)
-      } else if (fileName.endsWith('.docx')) {
-        const arrayBuffer = await file.arrayBuffer()
-        const result = await mammoth.convertToHtml({ arrayBuffer })
-        editor.commands.setContent(result.value)
-      } else {
-        alert('Please upload a .txt, .md, or .docx file.')
-      }
+      editor.commands.setContent(await fileToHtml(file))
     } catch (error) {
-      console.error('Error importing file:', error)
-      alert('Failed to parse and import the file.')
+      if (error instanceof UnsupportedFileTypeError) {
+        alert('Please upload a .txt, .md, or .docx file.')
+      } else {
+        console.error('Error importing file:', error)
+        alert('Failed to parse and import the file.')
+      }
     }
 
     event.target.value = ''
@@ -274,7 +191,7 @@ export const DocumentEditor = ({
       provider.awareness.off('change', updateUsers)
       provider.off('status', handleStatus)
     }
-  }, [])
+  }, [provider])
 
   const editor = useEditor({
     extensions: [
@@ -291,7 +208,7 @@ export const DocumentEditor = ({
       TableRow,
       TableHeader,
       TableCell,
-      Collaboration.configure({ document: ydoc }),
+      Collaboration.configure({ document: session.ydoc }),
       CollaborationCaret.configure({ provider: provider, user: { name: userName, color: userColor } }),
     ],
     editorProps: {
@@ -303,7 +220,7 @@ export const DocumentEditor = ({
       const isInBlock = editor.isActive('paragraph') || editor.isActive('heading')
       setLineCommentActive(isCollapsed && isInBlock)
     },
-  })
+  }, [session])
 
   useEffect(() => {
     return () => { editor?.destroy() }
