@@ -10,11 +10,8 @@ import Collaboration from '@tiptap/extension-collaboration'
 import CollaborationCaret from '@tiptap/extension-collaboration-caret'
 import { CommentMark } from '../extensions/CommentMark'
 import { CustomParagraph } from '../extensions/CustomParagraph'
-<<<<<<< HEAD
 import { randomId, type CommentAuthor } from '../comments/commentStore'
 import { formatCommentTime, useComments } from '../comments/useComments'
-=======
->>>>>>> 3d5d415de9ed4b6e4050b3f3327689c3341feb1a
 import { DEFAULT_ROOM, useCollabSession } from '../collab/session'
 import { downloadBlob } from '../io/download'
 import { textToDocxBlob } from '../io/docx'
@@ -27,35 +24,18 @@ import {
   FileText, Download, Printer, MoveVertical, Plus, Minus, MessageSquare, Send, CheckCircle2, Quote, RotateCcw
 } from 'lucide-react'
 
-<<<<<<< HEAD
 interface DocumentEditorProps {
   roomName?: string
   userId?: string
   onSignOut?: () => void
-=======
-interface CommentThread {
-  id: string
-  text: string
-  quotedText: string
-  author: string
-  resolved: boolean
-  createdAt: string
-}
-
-interface DocumentEditorProps {
-  roomName?: string
->>>>>>> 3d5d415de9ed4b6e4050b3f3327689c3341feb1a
   userName?: string
   userColor?: string
 }
 
 export const DocumentEditor = ({
   roomName = DEFAULT_ROOM,
-<<<<<<< HEAD
   userId,
   onSignOut,
-=======
->>>>>>> 3d5d415de9ed4b6e4050b3f3327689c3341feb1a
   userName = 'Sulakshan',
   userColor = '#10b981',
 }: DocumentEditorProps) => {

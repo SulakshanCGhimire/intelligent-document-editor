@@ -23,7 +23,6 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-<<<<<<< HEAD
 
   sync-server:
     runs-on: ubuntu-latest
@@ -40,5 +39,3 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-=======
->>>>>>> 3d5d415de9ed4b6e4050b3f3327689c3341feb1a
