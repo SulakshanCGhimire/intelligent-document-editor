@@ -1,88 +1,46 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import Paragraph from '@tiptap/extension-paragraph'
 import Underline from '@tiptap/extension-underline'
 import { Table } from '@tiptap/extension-table'
 import { TableRow } from '@tiptap/extension-table-row'
 import { TableCell } from '@tiptap/extension-table-cell'
 import { TableHeader } from '@tiptap/extension-table-header'
-import * as Y from 'yjs'
-import { WebsocketProvider } from 'y-websocket'
-import { IndexeddbPersistence } from 'y-indexeddb'
 import Collaboration from '@tiptap/extension-collaboration'
 import CollaborationCaret from '@tiptap/extension-collaboration-caret'
-import mammoth from 'mammoth'
-import { Document, Packer, Paragraph as DocxParagraph, TextRun } from 'docx'
 import { CommentMark } from '../extensions/CommentMark'
+import { CustomParagraph } from '../extensions/CustomParagraph'
+import { randomId, type CommentAuthor } from '../comments/commentStore'
+import { formatCommentTime, useComments } from '../comments/useComments'
+import { DEFAULT_ROOM, useCollabSession } from '../collab/session'
+import { downloadBlob } from '../io/download'
+import { textToDocxBlob } from '../io/docx'
+import { fileToHtml, UnsupportedFileTypeError } from '../io/importFile'
+import { textToMarkdownBlob } from '../io/text'
 
 import {
-  Bold, Italic, Underline as UnderlineIcon, Type, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6,
+  Bold, Italic, Underline as UnderlineIcon, Type, Heading1, Heading2, Heading3,
   Moon, Sun, List, ListOrdered, Table as TableIcon, Trash2,
-  FileText, Download, Printer, MoveVertical, Plus, Minus, MessageSquare, Send, CheckCircle2, Quote
+  FileText, Download, Printer, MoveVertical, Plus, Minus, MessageSquare, Send, CheckCircle2, Quote, RotateCcw
 } from 'lucide-react'
 
-const WS_URL = import.meta.env.VITE_YJS_WS_URL ?? 'wss://demos.yjs.dev/ws'
-const ROOM_NAME = 'intelligent-doc-editor-room-alpha'
-
-const ydoc = new Y.Doc()
-const provider = new WebsocketProvider(WS_URL, ROOM_NAME, ydoc)
-const persistence = new IndexeddbPersistence(ROOM_NAME, ydoc)
-
-persistence.on('synced', () => {
-  console.log('Content successfully loaded from local IndexedDB cache!')
-})
-
-const CustomParagraph = Paragraph.extend({
-  addAttributes() {
-    return {
-      ...this.parent?.(),
-      lineHeight: {
-        default: null,
-        parseHTML: element => element.style.lineHeight || null,
-        renderHTML: attributes => {
-          if (!attributes.lineHeight) return {}
-          return { style: `line-height: ${attributes.lineHeight};` }
-        },
-      },
-      spaceBefore: {
-        default: null,
-        parseHTML: element => element.style.marginTop || null,
-        renderHTML: attributes => {
-          if (!attributes.spaceBefore) return {}
-          return { style: `margin-top: ${attributes.spaceBefore};` }
-        },
-      },
-      spaceAfter: {
-        default: null,
-        parseHTML: element => element.style.marginBottom || null,
-        renderHTML: attributes => {
-          if (!attributes.spaceAfter) return {}
-          return { style: `margin-bottom: ${attributes.spaceAfter};` }
-        },
-      },
-    }
-  },
-})
-
-interface CommentThread {
-  id: string
-  text: string
-  quotedText: string
-  author: string
-  resolved: boolean
-  createdAt: string
-}
-
 interface DocumentEditorProps {
+  roomName?: string
+  userId?: string
+  onSignOut?: () => void
   userName?: string
   userColor?: string
 }
 
 export const DocumentEditor = ({
+  roomName = DEFAULT_ROOM,
+  userId,
+  onSignOut,
   userName = 'Sulakshan',
   userColor = '#10b981',
 }: DocumentEditorProps) => {
+  const session = useCollabSession(roomName)
+  const { provider } = session
   const [theme, setTheme] = useState<'dark' | 'light'>('dark')
   const [status, setStatus] = useState<'connecting' | 'connected' | 'disconnected'>('connecting')
   const [collaborators, setCollaborators] = useState<Array<{ name: string; color: string; clientId: number }>>([])
@@ -91,7 +49,12 @@ export const DocumentEditor = ({
   const [fileMenuOpen, setFileMenuOpen] = useState(false)
   const [spacingMenuOpen, setSpacingMenuOpen] = useState(false)
   const [commentsSidebarOpen, setCommentsSidebarOpen] = useState(false)
-  const [comments, setComments] = useState<CommentThread[]>([])
+  const { threads: comments, store: commentStore } = useComments(session.ydoc)
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({})
+  const commentAuthor = useMemo<CommentAuthor>(
+    () => ({ id: userId ?? `local:${userName}`, name: userName, color: userColor }),
+    [userId, userName, userColor],
+  )
   const [newCommentText, setNewCommentText] = useState('')
   const [lineCommentActive, setLineCommentActive] = useState(false)
 
@@ -114,43 +77,13 @@ export const DocumentEditor = ({
 
   const handleExportMarkdown = () => {
     if (!editor) return
-    const textContent = editor.getText()
-    const blob = new Blob([textContent], { type: 'text/markdown;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'document.md'
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(textToMarkdownBlob(editor.getText()), 'document.md')
     setFileMenuOpen(false)
   }
 
   const handleExportDocx = async () => {
     if (!editor) return
-    const textContent = editor.getText()
-    const lines = textContent.split('\n')
-    const docxParagraphs = lines.map(line => 
-      new DocxParagraph({
-        children: [
-          new TextRun({
-            text: line || '',
-            size: 24,
-          }),
-        ],
-      })
-    )
-
-    const doc = new Document({
-      sections: [{ properties: {}, children: docxParagraphs }],
-    })
-
-    const blob = await Packer.toBlob(doc)
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'document.docx'
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(await textToDocxBlob(editor.getText()), 'document.docx')
     setFileMenuOpen(false)
   }
 
@@ -168,29 +101,15 @@ export const DocumentEditor = ({
     const file = event.target.files?.[0]
     if (!file || !editor) return
 
-    const fileName = file.name.toLowerCase()
-
     try {
-      if (fileName.endsWith('.txt') || fileName.endsWith('.md')) {
-        const text = await file.text()
-        const formattedHtml = text
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .split('\n')
-          .map(line => `<p>${line || '<br/>'}</p>`)
-          .join('')
-        editor.commands.setContent(formattedHtml)
-      } else if (fileName.endsWith('.docx')) {
-        const arrayBuffer = await file.arrayBuffer()
-        const result = await mammoth.convertToHtml({ arrayBuffer })
-        editor.commands.setContent(result.value)
-      } else {
-        alert('Please upload a .txt, .md, or .docx file.')
-      }
+      editor.commands.setContent(await fileToHtml(file))
     } catch (error) {
-      console.error('Error importing file:', error)
-      alert('Failed to parse and import the file.')
+      if (error instanceof UnsupportedFileTypeError) {
+        alert('Please upload a .txt, .md, or .docx file.')
+      } else {
+        console.error('Error importing file:', error)
+        alert('Failed to parse and import the file.')
+      }
     }
 
     event.target.value = ''
@@ -229,33 +148,32 @@ export const DocumentEditor = ({
     }
 
     const quotedText = editor.state.doc.textBetween(from, to, ' ')
-    const commentText = prompt('Enter your comment for this section:')
-    if (!commentText || !commentText.trim()) return
+    const commentText = newCommentText.trim() || prompt('Enter your comment for this section:')?.trim()
+    if (!commentText) return
 
-    const commentId = 'comment_' + Math.random().toString(36).substring(2, 9)
+    const commentId = randomId('comment')
     editor.chain().focus().setComment(commentId).run()
+    commentStore.addThread({ id: commentId, quotedText, author: commentAuthor, text: commentText })
 
-    const newThread: CommentThread = {
-      id: commentId,
-      text: commentText.trim(),
-      quotedText: quotedText.length > 60 ? quotedText.substring(0, 60) + '...' : quotedText,
-      author: userName,
-      resolved: false,
-      createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    }
-
-    setComments([newThread, ...comments])
+    setNewCommentText('')
     setCommentsSidebarOpen(true)
     setLineCommentActive(false)
   }
 
-  const handleResolveComment = (id: string) => {
-    setComments(comments.map(c => c.id === id ? { ...c, resolved: true } : c))
+  const handleResolveComment = (id: string) => commentStore.resolve(id, commentAuthor)
+  const handleReopenComment = (id: string) => commentStore.reopen(id)
+  const handleReply = (id: string) => {
+    const text = (replyDrafts[id] ?? '').trim()
+    if (!text) return
+    commentStore.reply(id, { author: commentAuthor, text })
+    setReplyDrafts(prev => ({ ...prev, [id]: '' }))
   }
 
   useEffect(() => {
+    const awareness = provider.awareness
     const updateUsers = () => {
-      const states = Array.from(provider.awareness.getStates().entries())
+      if (!awareness) return
+      const states = Array.from(awareness.getStates().entries())
       const users = states.map(([clientId, state]: [number, any]) => ({
         clientId,
         name: state.user?.name || 'Anonymous',
@@ -264,17 +182,17 @@ export const DocumentEditor = ({
       setCollaborators(users)
     }
 
-    provider.awareness.on('change', updateUsers)
+    awareness?.on('change', updateUsers)
     updateUsers()
 
     const handleStatus = ({ status: s }: { status: 'connecting' | 'connected' | 'disconnected' }) => setStatus(s)
     provider.on('status', handleStatus)
 
     return () => {
-      provider.awareness.off('change', updateUsers)
+      awareness?.off('change', updateUsers)
       provider.off('status', handleStatus)
     }
-  }, [])
+  }, [provider])
 
   const editor = useEditor({
     extensions: [
@@ -291,7 +209,7 @@ export const DocumentEditor = ({
       TableRow,
       TableHeader,
       TableCell,
-      Collaboration.configure({ document: ydoc }),
+      Collaboration.configure({ document: session.ydoc }),
       CollaborationCaret.configure({ provider: provider, user: { name: userName, color: userColor } }),
     ],
     editorProps: {
@@ -303,7 +221,7 @@ export const DocumentEditor = ({
       const isInBlock = editor.isActive('paragraph') || editor.isActive('heading')
       setLineCommentActive(isCollapsed && isInBlock)
     },
-  })
+  }, [session])
 
   useEffect(() => {
     return () => { editor?.destroy() }
@@ -437,6 +355,11 @@ export const DocumentEditor = ({
         <div className="toolbar-group" style={{ marginLeft: 'auto', borderRight: 'none', alignItems: 'center', gap: 6 }}>
           <span title={`Sync: ${status}`} style={{ width: 8, height: 8, borderRadius: '50%', background: status === 'connected' ? '#22c55e' : status === 'connecting' ? '#eab308' : '#ef4444', display: 'inline-block' }} />
           <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
+          {onSignOut && (
+            <button onClick={onSignOut} title={`Signed in as ${userName}`} style={{ fontSize: 12, padding: '6px 10px' }}>
+              Sign out
+            </button>
+          )}
         </div>
       </div>
 
@@ -490,30 +413,64 @@ export const DocumentEditor = ({
                   No comments yet.<br/>Select text or click "Comment on line".
                 </div>
               ) : (
-                comments.map(c => (
-                  <div key={c.id} style={{ padding: '12px', background: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', opacity: c.resolved ? 0.6 : 1 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                      <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-main)' }}>{c.author}</span>
-                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{c.createdAt}</span>
-                    </div>
-
-                    {/* Quoted text snippet indicator */}
-                    {c.quotedText && (
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, background: 'rgba(234, 179, 8, 0.1)', borderLeft: '3px solid #eab308', padding: '6px 8px', borderRadius: '4px', marginBottom: '8px', fontSize: '12px', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                        <Quote size={12} style={{ flexShrink: 0, marginTop: 2 }} />
-                        <span>"{c.quotedText}"</span>
+                comments.map(c => {
+                  const root = c.messages[0]
+                  const replies = c.messages.slice(1)
+                  return (
+                    <div key={c.id} style={{ padding: '12px', background: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '8px', opacity: c.resolved ? 0.6 : 1 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 700, color: root?.author.color ?? 'var(--text-main)' }}>{root?.author.name}</span>
+                        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{formatCommentTime(c.createdAt)}</span>
                       </div>
-                    )}
 
-                    <p style={{ margin: '0 0 10px 0', fontSize: '13px', color: 'var(--text-main)', lineHeight: '1.4' }}>{c.text}</p>
-                    
-                    {!c.resolved && (
-                      <button onClick={() => handleResolveComment(c.id)} style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'transparent', border: '1px solid var(--border-color)', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', color: 'var(--text-muted)', cursor: 'pointer' }}>
-                        <CheckCircle2 size={12} /> Resolve
-                      </button>
-                    )}
-                  </div>
-                ))
+                      {/* Quoted text snippet indicator */}
+                      {c.quotedText && (
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, background: 'rgba(234, 179, 8, 0.1)', borderLeft: '3px solid #eab308', padding: '6px 8px', borderRadius: '4px', marginBottom: '8px', fontSize: '12px', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                          <Quote size={12} style={{ flexShrink: 0, marginTop: 2 }} />
+                          <span>"{c.quotedText}"</span>
+                        </div>
+                      )}
+
+                      <p style={{ margin: '0 0 10px 0', fontSize: '13px', color: 'var(--text-main)', lineHeight: '1.4' }}>{root?.text}</p>
+
+                      {replies.map(m => (
+                        <div key={m.id} style={{ borderTop: '1px solid var(--border-color)', paddingTop: 8, marginTop: 8 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                            <span style={{ fontSize: '12px', fontWeight: 700, color: m.author.color ?? 'var(--text-main)' }}>{m.author.name}</span>
+                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{formatCommentTime(m.createdAt)}</span>
+                          </div>
+                          <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-main)', lineHeight: '1.4' }}>{m.text}</p>
+                        </div>
+                      ))}
+
+                      {c.resolved ? (
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, fontSize: '11px', color: 'var(--text-muted)' }}>
+                          <span>Resolved{c.resolvedBy ? ` by ${c.resolvedBy.name}` : ''}</span>
+                          <button onClick={() => handleReopenComment(c.id)} style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'transparent', border: '1px solid var(--border-color)', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', color: 'var(--text-muted)', cursor: 'pointer' }}>
+                            <RotateCcw size={12} /> Reopen
+                          </button>
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+                          <input
+                            type="text"
+                            placeholder="Reply..."
+                            value={replyDrafts[c.id] ?? ''}
+                            onChange={(e) => setReplyDrafts(prev => ({ ...prev, [c.id]: e.target.value }))}
+                            onKeyDown={(e) => e.key === 'Enter' && handleReply(c.id)}
+                            style={{ flex: 1, minWidth: 0, padding: '4px 8px', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'var(--bg-toolbar)', color: 'var(--text-main)', fontSize: '12px', outline: 'none' }}
+                          />
+                          <button onClick={() => handleReply(c.id)} style={{ background: 'transparent', border: '1px solid var(--border-color)', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', color: 'var(--text-muted)', cursor: 'pointer' }}>
+                            Reply
+                          </button>
+                          <button onClick={() => handleResolveComment(c.id)} style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'transparent', border: '1px solid var(--border-color)', borderRadius: '4px', padding: '4px 8px', fontSize: '11px', color: 'var(--text-muted)', cursor: 'pointer' }}>
+                            <CheckCircle2 size={12} /> Resolve
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })
               )}
             </div>
 
